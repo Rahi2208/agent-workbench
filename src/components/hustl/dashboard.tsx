@@ -42,6 +42,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   agents,
   artifacts,
@@ -83,7 +84,10 @@ function watchDesktop(callback: () => void) {
 
 const activeStages: { agents: AgentId[]; text: string }[] = [
   { agents: ["coder"], text: "Mr. Robot sedang menyiapkan kandidat…" },
-  { agents: ["tester", "reviewer"], text: "Senku dan Anton Ego sedang memverifikasi kandidat…" },
+  {
+    agents: ["tester", "reviewer"],
+    text: `${agents.tester.name} dan ${agents.reviewer.name} sedang memverifikasi kandidat…`,
+  },
   { agents: ["pilot"], text: "Hustl Pilot sedang menggabungkan temuan…" },
   { agents: ["coder", "tester", "reviewer"], text: "Tim sedang memeriksa kandidat revisi…" },
 ];
@@ -419,17 +423,34 @@ export function HustlDashboard() {
                 <h1>Dev Team</h1>
                 <span>#{channel}</span>
               </div>
-              <ul className="hs-header-agents" aria-label="Agents in this workspace">
-                {(["pilot", ...team] as const).map((id) => (
-                  <li key={id} title={agents[id].name}>
-                    <span className="sr-only">
-                      {agents[id].name}
-                      {activity?.agents.includes(id) ? ", active" : ""}
-                    </span>
-                    <Avatar id={id} small active={activity?.agents.includes(id) ?? false} />
-                  </li>
-                ))}
-              </ul>
+              <TooltipProvider delayDuration={200}>
+                <ul className="hs-header-agents" aria-label="Agents in this workspace">
+                  {([...team, "designer"] as const).map((id) => {
+                    const agent = agents[id];
+                    const active = activity?.agents.includes(id) ?? false;
+                    const label = `${agent.name} · ${agent.role}`;
+                    return (
+                      <li key={id}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span tabIndex={0} className="hs-agent-profile">
+                              <span className="sr-only">
+                                {label}
+                                {active ? ", active" : ""}
+                              </span>
+                              <Avatar id={id} small active={active} />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom">
+                            <strong>{label}</strong>
+                            {"model" in agent && <div>{agent.model}</div>}
+                          </TooltipContent>
+                        </Tooltip>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </TooltipProvider>
             </div>
             <div className="hs-header-right">
               <span className="hs-demo-label">Local demo</span>

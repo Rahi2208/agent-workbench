@@ -1,12 +1,10 @@
 import {
   BookOpen,
+  Check,
   ChevronRight,
-  Code2,
   Copy,
   Ellipsis,
   FileText,
-  FlaskConical,
-  GitPullRequest,
   Pin,
   Reply,
   SquareTerminal,
@@ -28,35 +26,27 @@ export function Avatar({
   small?: boolean;
   active?: boolean;
 }) {
-  const Icon = {
-    pilot: SquareTerminal,
-    planner: BookOpen,
-    coder: Code2,
-    tester: FlaskConical,
-    reviewer: GitPullRequest,
-    user: SquareTerminal,
-  }[id];
+  const agent = agents[id];
+  const portrait = "portrait" in agent ? agent.portrait : null;
 
   return (
     <span
-      className={`hs-avatar hs-${agents[id].color}${small ? " hs-avatar-small" : ""}`}
+      className={`hs-avatar${portrait ? " hs-avatar-portrait" : ""}${small ? " hs-avatar-small" : ""}`}
       aria-hidden="true"
     >
-      {id === "user" ? "R" : <Icon size={small ? 14 : 17} strokeWidth={1.8} />}
-      {active && <span className="hs-active-dot" />}
-    </span>
-  );
-}
-
-function Model({ id }: { id: AgentId }) {
-  const agent = agents[id];
-  const labels = { openai: "OpenAI", anthropic: "Claude", gemini: "Gemini" };
-  return (
-    <span className={`hs-model hs-${agent.color}`}>
-      {agent.provider && (
-        <img src={`/providers/${agent.provider}.svg`} alt={labels[agent.provider]} />
+      {portrait ? (
+        <img
+          src={`/avatars/${portrait}.webp`}
+          alt=""
+          width={small ? 24 : 40}
+          height={small ? 24 : 40}
+        />
+      ) : id === "user" ? (
+        "R"
+      ) : (
+        <SquareTerminal size={small ? 15 : 19} strokeWidth={1.8} />
       )}
-      {agent.provider ? `${agent.role.toLowerCase()}_${agent.model}` : agent.role}
+      {active && <span className="hs-active-dot" />}
     </span>
   );
 }
@@ -115,8 +105,18 @@ export function ChatMessage({
       <div className="hs-message-body">
         <div className="hs-message-meta">
           <strong>{agent.name}</strong>
-          <Model id={item.agent} />
+          <span className="hs-role">
+            <span aria-hidden="true">·</span> {agent.role}
+          </span>
           <time>{item.time}</time>
+          {item.testResult && (
+            <span
+              className="hs-status"
+              data-tone={item.testResult === "passed" ? "success" : "error"}
+            >
+              {item.testResult === "passed" ? "Tes lulus" : "Tes gagal"}
+            </span>
+          )}
           {pinned && <Pin size={13} aria-label="Pinned to context" />}
         </div>
         <div className="hs-bubble">
@@ -153,16 +153,35 @@ export function ChatMessage({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        {attachment && (plan || artifact) && (
+        {attachment && plan && (
+          <button
+            type="button"
+            className="hs-attachment hs-decision"
+            onClick={() => onOpen(attachment)}
+          >
+            <span className="hs-list-icon">
+              {approved ? <Check size={17} /> : <BookOpen size={17} />}
+            </span>
+            <span className="hs-decision-info">
+              <strong>{plan.label}</strong>
+              <span className="hs-status" data-tone={approved ? "success" : "warning"}>
+                {approved ? "Disetujui" : "Butuh keputusan"}
+              </span>
+            </span>
+            <span className="hs-decision-action">
+              Review <ChevronRight size={14} />
+            </span>
+          </button>
+        )}
+        {attachment && artifact && (
           <button type="button" className="hs-attachment" onClick={() => onOpen(attachment)}>
             <span className="hs-list-icon">
-              {plan ? <BookOpen size={16} /> : <FileText size={16} />}
+              <FileText size={16} />
             </span>
             <span>
-              <strong>{plan?.label ?? artifact?.name}</strong>
+              <strong>{artifact.name}</strong>
               <small>
-                {plan ? "Initial Plan" : `${artifact?.kind} · ${artifact?.version}`} ·{" "}
-                {approved ? "Approved" : plan ? "Needs decision" : "Preview"}
+                {artifact.kind} · {artifact.version} · {approved ? "Approved" : "Preview"}
               </small>
             </span>
             <ChevronRight size={16} />

@@ -1,28 +1,26 @@
 export const agents = {
-  pilot: { name: "Hustl Pilot", role: "Pilot", model: "runtime", color: "blue", provider: null },
-  planner: { name: "LeBron", role: "Planner", model: "gpt-5", color: "mint", provider: "openai" },
+  pilot: { name: "Hustl Pilot", role: "Pilot", model: "runtime" },
+  planner: { name: "LeBron", role: "Planner", model: "gpt-5", portrait: "lebron" },
   coder: {
     name: "Mr. Robot",
     role: "Coder",
     model: "opus5.5",
-    color: "purple",
-    provider: "anthropic",
+    portrait: "mr-robot",
   },
   tester: {
     name: "Senku",
     role: "Tester",
     model: "gemini-2.5",
-    color: "orange",
-    provider: "gemini",
+    portrait: "senku",
   },
   reviewer: {
-    name: "Anton Ego",
+    name: "Gus",
     role: "Reviewer",
     model: "gpt-5",
-    color: "rose",
-    provider: "openai",
+    portrait: "gus",
   },
-  user: { name: "Rahi", role: "Lead", model: "you", color: "lime", provider: null },
+  designer: { name: "Mei", role: "Designer", portrait: "mei" },
+  user: { name: "Rahi", role: "Lead" },
 } as const;
 
 export type AgentId = keyof typeof agents;
@@ -32,6 +30,7 @@ export type Message = {
   agent: AgentId;
   time: string;
   text: string;
+  testResult?: "failed" | "passed";
   attachment?: Attachment;
   channel?: "handoffs";
   reply?: { id: string; agent: AgentId; text: string };
@@ -114,6 +113,7 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
     {
       agent: "tester",
       text: "1 tes wajib gagal di a13f09c. Bukti tes sudah gue catat di Work Log.",
+      testResult: "failed",
       attachment: { kind: "artifact", id: "tests" },
     },
     {
@@ -124,7 +124,11 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
   [{ agent: "pilot", text: "Satu tugas revisi dibuka untuk a13f09c. Perbaikan balik ke Coder." }],
   [
     { agent: "coder", text: "Kandidat revisi b52d60a sudah disetor untuk spec v0.1." },
-    { agent: "tester", text: "Semua tes wajib demo lulus untuk b52d60a." },
+    {
+      agent: "tester",
+      text: "Semua tes wajib demo lulus untuk b52d60a.",
+      testResult: "passed",
+    },
     {
       agent: "reviewer",
       text: "Review final disetujui. SHA dan versi spec cocok dengan bukti tes.",
