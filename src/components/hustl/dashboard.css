@@ -1,13 +1,15 @@
 .hs-app,
 .hs-dialog,
 .hs-popover {
-  --hs-page: oklch(0.959 0.019 76);
+  --hs-page: #f7f5f0;
+  --hs-panel: #faf8f5;
   --hs-paper: oklch(0.985 0.01 79);
   --hs-soft: oklch(0.934 0.024 73);
   --hs-line: oklch(0.874 0.029 72);
   --hs-own: oklch(0.91 0.044 70);
   --hs-text: oklch(0.309 0.036 53);
   --hs-muted: oklch(0.49 0.042 60);
+  --hs-metadata: #50453e;
   --hs-brown: oklch(0.445 0.076 53);
   --hs-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
   color: var(--hs-text);
@@ -42,7 +44,7 @@
 
 .hs-topbar {
   border-bottom: 1px solid var(--hs-line);
-  background: var(--hs-paper);
+  background: var(--hs-panel);
 }
 
 .hs-header-inner {
@@ -73,9 +75,11 @@
 .hs-brand-icon {
   width: 33px;
   height: 33px;
-  border-radius: 9px;
-  color: var(--hs-paper);
-  background: var(--hs-brown);
+}
+
+.hs-brand-icon img {
+  width: 30px;
+  height: 30px;
 }
 
 .hs-brand strong {
@@ -208,7 +212,7 @@
   background: var(--hs-soft);
   color: var(--hs-muted);
   border-radius: 4px;
-  font: 10px/1.25 var(--hs-mono);
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -235,7 +239,9 @@
   border-radius: 11px;
   background: var(--hs-avatar-bg);
   color: var(--hs-avatar-fg);
-  font: 650 13px/1 var(--hs-mono);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
 }
 
 .hs-avatar-small {
@@ -607,8 +613,9 @@
     height: 28px;
   }
 
-  .hs-brand-icon svg {
-    width: 16px;
+  .hs-brand-icon img {
+    width: 25px;
+    height: 25px;
   }
 
   .hs-brand {
@@ -724,7 +731,7 @@
 
 .hs-sidebar,
 .hs-context {
-  background: var(--hs-paper);
+  background: var(--hs-panel);
   min-width: 0;
   min-height: 0;
   overflow: auto;
@@ -1005,6 +1012,7 @@
 
 .hs-message-own .hs-message-avatar {
   grid-column: 2;
+  align-self: start;
 }
 
 .hs-message-own :is(.hs-message-meta, .hs-bubble, .hs-attachment) {
@@ -1020,8 +1028,9 @@
 .hs-message time,
 .hs-log-entry time,
 .hs-model {
-  color: oklch(0.43 0.026 58);
+  color: var(--hs-metadata);
   font-size: 12px;
+  font-weight: 500;
 }
 
 .hs-model {
@@ -1257,7 +1266,9 @@
   border: 1px solid var(--hs-line);
   border-radius: 4px;
   padding: 1px 4px;
-  font: 11px/1.2 var(--hs-mono);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .hs-send {

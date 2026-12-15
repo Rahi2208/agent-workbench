@@ -19,7 +19,6 @@ import {
   Play,
   RotateCcw,
   Send,
-  SquareTerminal,
 } from "lucide-react";
 import {
   useEffect,
@@ -408,7 +407,7 @@ export function HustlDashboard() {
               </button>
               <div className="hs-brand">
                 <span className="hs-brand-icon">
-                  <SquareTerminal size={18} />
+                  <img src="/hustl-mark.svg" alt="" width={30} height={30} />
                 </span>
                 <strong>
                   hustl<span>.</span>
