@@ -8,18 +8,27 @@ import {
   Check,
   ChevronDown,
   Circle,
-  Code2,
   FileText,
-  FlaskConical,
-  GitPullRequest,
   Menu,
+  Copy,
+  PanelLeft,
+  PanelRight,
+  Reply,
+  X,
   Pause,
   Play,
   RotateCcw,
   Send,
   SquareTerminal,
 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,11 +51,20 @@ import {
   pipelineSteps,
   planItems,
   stageMessages,
+  team,
   type AgentId,
-  type LogEntry,
+  type Attachment,
   type Message,
+  type LogEntry,
   type PlanId,
 } from "./demo";
+import { Avatar, ChatMessage, TechnicalText } from "./chat-message";
+import {
+  ContextDrawer,
+  WorkspaceSidebar,
+  type Channel,
+  type ContextView,
+} from "./workspace-panels";
 
 const views = [
   { id: "plan", label: "Initial Plan", icon: BookOpen },
@@ -57,59 +75,19 @@ const views = [
 type View = (typeof views)[number]["id"];
 type Artifact = (typeof artifacts)[number];
 
-const team = ["planner", "coder", "tester", "reviewer"] as const;
-function Avatar({ id, small = false }: { id: AgentId; small?: boolean }) {
-  const agent = agents[id];
-  const Icon = {
-    pilot: SquareTerminal,
-    planner: BookOpen,
-    coder: Code2,
-    tester: FlaskConical,
-    reviewer: GitPullRequest,
-    user: SquareTerminal,
-  }[id];
-  return (
-    <span
-      className={`hs-avatar hs-${agent.color}${small ? " hs-avatar-small" : ""}`}
-      aria-hidden="true"
-    >
-      {id === "user" ? "R" : <Icon size={small ? 14 : 17} strokeWidth={1.8} />}
-    </span>
-  );
+const desktopQuery = "(min-width: 1180px)";
+function watchDesktop(callback: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
 }
 
-function Model({ id }: { id: AgentId }) {
-  const agent = agents[id];
-  const providerLabel =
-    agent.provider && { openai: "OpenAI", anthropic: "Claude", gemini: "Gemini" }[agent.provider];
-  return (
-    <span className="hs-model">
-      {agent.provider && (
-        <span className={`hs-provider hs-provider-${agent.provider}`}>
-          <img src={`/providers/${agent.provider}.svg`} alt={providerLabel || ""} />
-        </span>
-      )}
-      {agent.provider ? `${agent.role.toLowerCase()}_${agent.model}` : agent.role}
-    </span>
-  );
-}
-
-function ChatMessage({ item }: { item: Message }) {
-  const agent = agents[item.agent];
-  return (
-    <article className={`hs-message${item.agent === "user" ? " hs-message-own" : ""}`}>
-      <Avatar id={item.agent} />
-      <div className="hs-message-body">
-        <div className="hs-message-meta">
-          <strong>{agent.name}</strong>
-          <Model id={item.agent} />
-          <time>{item.time}</time>
-        </div>
-        <div className="hs-bubble">{item.text}</div>
-      </div>
-    </article>
-  );
-}
+const activeStages: { agents: AgentId[]; text: string }[] = [
+  { agents: ["coder"], text: "Mr. Robot sedang menyiapkan kandidat…" },
+  { agents: ["tester", "reviewer"], text: "Senku dan Anton Ego sedang memverifikasi kandidat…" },
+  { agents: ["pilot"], text: "Hustl Pilot sedang menggabungkan temuan…" },
+  { agents: ["coder", "tester", "reviewer"], text: "Tim sedang memeriksa kandidat revisi…" },
+];
 
 function timestamp() {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" }).format(
@@ -129,6 +107,20 @@ function downloadArtifact(artifact: Artifact) {
 }
 
 export function HustlDashboard() {
+  const wide = useSyncExternalStore(
+    watchDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => false,
+  );
+  const [navVisible, setNavVisible] = useState<boolean | null>(null);
+  const [contextVisible, setContextVisible] = useState<boolean | null>(null);
+  const [contextView, setContextView] = useState<ContextView>("repo");
+  const [channel, setChannel] = useState<Channel>("general");
+  const [pinned, setPinned] = useState<string[]>([]);
+  const [reply, setReply] = useState<Message | null>(null);
+  const [notice, setNotice] = useState("");
+  const [contractApproved, setContractApproved] = useState(false);
+  const [runNumber, setRunNumber] = useState(1);
   const [view, setView] = useState<View>("plan");
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -144,9 +136,30 @@ export function HustlDashboard() {
   const scrollToLatest = useRef(false);
   const [showLatest, setShowLatest] = useState(false);
 
+  const navOpen = navVisible ?? wide;
+  const contextOpen = contextVisible ?? wide;
+  const activity = running ? activeStages[stage] : undefined;
+  const visibleMessages =
+    channel === "handoffs"
+      ? messages.filter(
+          (item) => item.channel === "handoffs" || item.attachment || item.id.startsWith("stage-"),
+        )
+      : messages;
+  const pins = messages.filter((item) => pinned.includes(item.id));
+  const sessions = [
+    { id: "pilot-start", label: "Initial planning" },
+    ...messages
+      .filter((item) => /^stage-\d+-1-0$/.test(item.id))
+      .map((item) => ({
+        id: item.id,
+        label: `U06 · Run ${item.id.split("-")[1]}`,
+      })),
+  ];
   const requiredReady = planItems.filter((item) => item.required && fixed.includes(item.id)).length;
   const done = stage === pipelineSteps.length - 1;
-  const availableArtifacts = artifacts.filter((artifact) => artifact.stage <= stage);
+  const availableArtifacts = artifacts.filter(
+    (artifact) => runNumber > 1 || artifact.stage <= stage,
+  );
   const selectedItem = planItems.find((item) => item.id === selected)!;
   const status = done
     ? "Done"
@@ -175,7 +188,7 @@ export function HustlDashboard() {
         const time = timestamp();
         const updates = (stageMessages[next] ?? []).map((message, index) => ({
           ...message,
-          id: `stage-${next}-${index}`,
+          id: `stage-${runNumber}-${next}-${index}`,
           time,
         }));
         scrollToLatest.current = true;
@@ -193,19 +206,91 @@ export function HustlDashboard() {
         setStage(next);
         if (next === pipelineSteps.length - 1) setRunning(false);
       },
-      stage === 0 ? 360 : 1800,
+      stage === 0 ? 1300 : 2100,
     );
     return () => window.clearTimeout(timer);
-  }, [done, running, stage]);
+  }, [done, running, stage, runNumber]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 2200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    function dismissDrawers(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape" || wide || menuOpen) return;
+      setNavVisible(false);
+      setContextVisible(false);
+    }
+    window.addEventListener("keydown", dismissDrawers);
+    return () => window.removeEventListener("keydown", dismissDrawers);
+  }, [menuOpen, wide]);
+
+  function selectChannel(next: Channel) {
+    setChannel(next);
+    setShowLatest(false);
+    if (!wide) setNavVisible(false);
+  }
+
+  function jumpTo(id: string) {
+    selectChannel("general");
+    if (!wide) setContextVisible(false);
+    requestAnimationFrame(() => {
+      const message = document.getElementById(`message-${id}`);
+      message?.focus({ preventScroll: true });
+      message?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice("Copied to clipboard");
+    } catch {
+      setNotice("Couldn’t copy to the clipboard");
+    }
+  }
+
+  function togglePin(id: string) {
+    const wasPinned = pinned.includes(id);
+    setPinned((items) => (wasPinned ? items.filter((item) => item !== id) : [...items, id]));
+    setNotice(wasPinned ? "Removed from context" : "Pinned to context");
+    if (!wasPinned && wide) setContextVisible(true);
+  }
+
+  function openAttachment(attachment: Attachment) {
+    showView(attachment.kind === "plan" ? "plan" : "artifacts");
+    if (attachment.kind === "plan") setSelected(attachment.id);
+    else setPreview(availableArtifacts.find((artifact) => artifact.id === attachment.id) ?? null);
+    setMenuOpen(true);
+  }
+
+  function approveContract() {
+    setContractApproved(true);
+    const record = publish("pilot", "Rahi menyetujui handoff-spec.md v0.1 untuk demo.");
+    setLog((items) => [
+      ...items,
+      { ...record, title: "Handoff contract approved", details: record.text },
+    ]);
+    setNotice("Handoff contract approved");
+  }
 
   function showView(next: View) {
     setPreview(null);
     setView(next);
   }
 
-  function publish(agent: AgentId, text: string) {
+  function publish(agent: AgentId, text: string, quoted?: Message) {
     const time = timestamp();
-    const item = { id: crypto.randomUUID(), agent, text, time };
+    const item: Message = {
+      id: crypto.randomUUID(),
+      agent,
+      text,
+      time,
+      ...(channel === "handoffs" ? { channel } : {}),
+      ...(quoted ? { reply: { id: quoted.id, agent: quoted.agent, text: quoted.text } } : {}),
+    };
     scrollToLatest.current = true;
     setMessages((items) => [...items, item]);
     return item;
@@ -239,7 +324,8 @@ export function HustlDashboard() {
     const text = draft.trim();
     if (!text) return;
     setDraft("");
-    publish("user", text);
+    publish("user", text, reply ?? undefined);
+    setReply(null);
     if (/^\/fix(?:\s|$)/i.test(text)) {
       const argument = text.slice(4).trim().toLowerCase();
       const match = argument
@@ -278,11 +364,11 @@ export function HustlDashboard() {
     }
     if (done) {
       setStage(0);
-      setMessages((items) => items.filter((item) => !item.id.startsWith("stage-")));
-      setLog((items) => items.filter((item) => !item.id.startsWith("stage-")));
+      setRunNumber((number) => number + 1);
     }
     if (requiredReady < 3) return;
     setMenuOpen(false);
+    setChannel("general");
     setRunning(true);
   }
 
@@ -299,104 +385,266 @@ export function HustlDashboard() {
         if (!open) setPreview(null);
       }}
     >
-      <div className="hs-app">
+      <div
+        className="hs-app"
+        data-nav={navVisible === null ? "auto" : navVisible ? "open" : "closed"}
+        data-context={contextVisible === null ? "auto" : contextVisible ? "open" : "closed"}
+      >
         <header className="hs-topbar">
           <div className="hs-header-inner">
-            <div className="hs-brand">
-              <span className="hs-brand-icon">
-                <SquareTerminal size={20} />
-              </span>
-              <strong>
-                hustl<span>.</span>
-              </strong>
+            <div className="hs-header-left">
+              <button
+                type="button"
+                className="hs-icon-button"
+                aria-label="Toggle workspace sidebar"
+                aria-expanded={navOpen}
+                aria-controls="workspace-sidebar"
+                onClick={() => {
+                  setNavVisible(!navOpen);
+                  if (!wide) setContextVisible(false);
+                }}
+              >
+                <PanelLeft size={19} />
+              </button>
+              <div className="hs-brand">
+                <span className="hs-brand-icon">
+                  <SquareTerminal size={18} />
+                </span>
+                <strong>
+                  hustl<span>.</span>
+                </strong>
+              </div>
             </div>
             <div className="hs-header-title">
-              <h1>Dev Team</h1>
-              <span>Demo workspace</span>
+              <div>
+                <h1>Dev Team</h1>
+                <span>#{channel}</span>
+              </div>
+              <ul className="hs-header-agents" aria-label="Agents in this workspace">
+                {(["pilot", ...team] as const).map((id) => (
+                  <li key={id} title={agents[id].name}>
+                    <span className="sr-only">
+                      {agents[id].name}
+                      {activity?.agents.includes(id) ? ", active" : ""}
+                    </span>
+                    <Avatar id={id} small active={activity?.agents.includes(id) ?? false} />
+                  </li>
+                ))}
+              </ul>
             </div>
-            <DialogTrigger asChild>
+            <div className="hs-header-right">
+              <span className="hs-demo-label">Local demo</span>
               <button
                 type="button"
-                className="hs-icon-button hs-menu-trigger"
-                aria-label="Workspace menu"
+                className="hs-icon-button"
+                aria-label="Toggle context drawer"
+                aria-expanded={contextOpen}
+                aria-controls="workspace-context"
+                onClick={() => {
+                  setContextVisible(!contextOpen);
+                  if (!wide) setNavVisible(false);
+                }}
               >
-                <Menu size={21} />
+                <PanelRight size={19} />
               </button>
-            </DialogTrigger>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className="hs-icon-button hs-menu-trigger"
+                  aria-label="Workspace menu"
+                >
+                  <Menu size={20} />
+                </button>
+              </DialogTrigger>
+            </div>
           </div>
         </header>
-
-        <main className="hs-main">
-          <div
-            className="hs-content"
-            onScroll={({ currentTarget }) => {
-              const { scrollHeight, scrollTop, clientHeight } = currentTarget;
-              setShowLatest(scrollHeight - scrollTop - clientHeight > 120);
-            }}
-          >
-            <div className="hs-chat" role="log" aria-label="Project messages">
-              <div className="hs-date">
-                <span>Today</span>
+        <div className="hs-workspace">
+          <WorkspaceSidebar
+            channel={channel}
+            sessions={sessions}
+            onChannel={selectChannel}
+            onJump={jumpTo}
+            onClose={() => setNavVisible(false)}
+          />
+          <main className="hs-main">
+            <div
+              className="hs-content"
+              onScroll={({ currentTarget }) => {
+                const { scrollHeight, scrollTop, clientHeight } = currentTarget;
+                setShowLatest(scrollHeight - scrollTop - clientHeight > 120);
+              }}
+            >
+              <div className="hs-chat hs-rail" role="log" aria-label="Project messages">
+                <div className="hs-date">
+                  <span>Today</span>
+                </div>
+                {visibleMessages.map((item) => (
+                  <ChatMessage
+                    item={item}
+                    key={item.id}
+                    active={activity?.agents.includes(item.agent) ?? false}
+                    pinned={pinned.includes(item.id)}
+                    approved={
+                      item.attachment?.kind === "plan"
+                        ? fixed.includes(item.attachment.id)
+                        : item.attachment?.id === "spec" && contractApproved
+                    }
+                    onCopy={copy}
+                    onPin={togglePin}
+                    onOpen={openAttachment}
+                    onJump={jumpTo}
+                    onReply={(message) => {
+                      setReply(message);
+                      composer.current?.focus();
+                    }}
+                  />
+                ))}
+                <div ref={chatEnd} />
               </div>
-              {messages.map((item) => (
-                <ChatMessage item={item} key={item.id} />
-              ))}
-              <div ref={chatEnd} />
             </div>
-          </div>
-          <div className="hs-composer-wrap">
-            {showLatest && (
-              <button
-                type="button"
-                className="hs-latest"
-                onClick={() =>
-                  chatEnd.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
-                }
-              >
-                <ArrowDown size={14} /> Latest messages
-              </button>
-            )}
-            <form className="hs-composer" onSubmit={send}>
-              <label className="sr-only" htmlFor="hustl-message">
-                Message Dev Team
-              </label>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className="hs-compose-tool" aria-label="Mention an agent">
-                    <AtSign size={17} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="hs-popover">
-                  {team.map((id) => (
-                    <DropdownMenuItem
-                      key={id}
-                      onSelect={() => requestAnimationFrame(() => insertText(`@${id} `))}
+            <div className="hs-composer-wrap hs-rail">
+              {showLatest && (
+                <button
+                  type="button"
+                  className="hs-latest"
+                  onClick={() =>
+                    chatEnd.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+                  }
+                >
+                  <ArrowDown size={14} /> Latest messages
+                </button>
+              )}
+              <div className="hs-activity" role="status">
+                {activity && (
+                  <>
+                    <span className="hs-activity-dot" />
+                    {activity.text}
+                  </>
+                )}
+              </div>
+              <form className="hs-composer" onSubmit={send}>
+                {reply && (
+                  <div className="hs-reply-draft">
+                    <Reply size={15} />
+                    <div>
+                      <strong>Replying to {agents[reply.agent].name}</strong>
+                      <span>{reply.text}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="hs-icon-button"
+                      aria-label="Cancel reply"
+                      onClick={() => setReply(null)}
                     >
-                      {agents[id].name} <span className="hs-menu-detail">{agents[id].role}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <textarea
-                id="hustl-message"
-                ref={composer}
-                rows={1}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={composerKey}
-                placeholder="Message Dev Team…"
-              />
-              <button
-                className="hs-send"
-                aria-label="Send message"
-                type="submit"
-                disabled={!draft.trim()}
-              >
-                <Send size={17} />
-              </button>
-            </form>
-          </div>
-        </main>
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+                <label className="sr-only" htmlFor="hustl-message">
+                  Message Dev Team
+                </label>
+                <textarea
+                  id="hustl-message"
+                  ref={composer}
+                  rows={1}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={composerKey}
+                  placeholder="Message Dev Team…"
+                />
+                <div className="hs-composer-controls">
+                  <div className="hs-shortcuts">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="hs-compose-tool"
+                          aria-label="Mention an agent"
+                        >
+                          <AtSign size={15} /> <span>Mention</span>
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="hs-popover">
+                        {team.map((id) => (
+                          <DropdownMenuItem
+                            key={id}
+                            onSelect={() => requestAnimationFrame(() => insertText(`@${id} `))}
+                          >
+                            {agents[id].name}{" "}
+                            <span className="hs-menu-detail">{agents[id].role}</span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="hs-compose-tool"
+                          aria-label="Quick commands"
+                        >
+                          <kbd>/</kbd> <span>Commands</span>
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="hs-popover">
+                        <DropdownMenuItem
+                          onSelect={() => requestAnimationFrame(() => insertText("/status"))}
+                        >
+                          /status <span className="hs-menu-detail">Pipeline status</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => requestAnimationFrame(() => insertText("/fix"))}
+                        >
+                          /fix <span className="hs-menu-detail">Fix selected decision</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="hs-send-controls">
+                    <span>
+                      <kbd>Enter</kbd> to send
+                    </span>
+                    <button
+                      className="hs-send"
+                      aria-label="Send message"
+                      type="submit"
+                      disabled={!draft.trim()}
+                    >
+                      <Send size={16} />
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </main>
+          <ContextDrawer
+            view={contextView}
+            status={status}
+            stage={stage}
+            files={availableArtifacts}
+            approved={contractApproved}
+            pins={pins}
+            onView={setContextView}
+            onOpen={openAttachment}
+            onJump={jumpTo}
+            onClose={() => setContextVisible(false)}
+          />
+          {!wide && (navOpen || contextOpen) && (
+            <button
+              type="button"
+              className="hs-drawer-backdrop"
+              aria-label="Dismiss side panels"
+              onClick={() => {
+                setNavVisible(false);
+                setContextVisible(false);
+              }}
+            />
+          )}
+        </div>
+        <div role="status" className={notice && !menuOpen ? "hs-notice" : "sr-only"}>
+          {menuOpen ? "" : notice}
+        </div>
       </div>
 
       <DialogContent className="hs-dialog">
@@ -419,6 +667,12 @@ export function HustlDashboard() {
           ))}
         </nav>
         <div className="hs-dialog-body">
+          <div
+            role="status"
+            className={notice && menuOpen ? "hs-notice hs-overlay-notice" : "sr-only"}
+          >
+            {menuOpen ? notice : ""}
+          </div>
           {view === "plan" && (
             <section className="hs-pane" aria-label="Initial Plan">
               <div className="hs-pane-heading">
@@ -455,7 +709,7 @@ export function HustlDashboard() {
                   disabled={fixed.includes(selected)}
                   onClick={() => fixDecision(selected)}
                 >
-                  <Check size={16} /> Fix {selectedItem.label}
+                  <Check size={16} /> Approve {selectedItem.label}
                 </button>
                 <button
                   type="button"
@@ -494,7 +748,9 @@ export function HustlDashboard() {
                     <time>{entry.time}</time>
                     <ChevronDown size={16} />
                   </summary>
-                  <p>{entry.details}</p>
+                  <p>
+                    <TechnicalText text={entry.details} />
+                  </p>
                 </details>
               ))}
             </section>
@@ -512,13 +768,32 @@ export function HustlDashboard() {
                   </div>
                   <p className="hs-artifact-description">{preview.description}</p>
                   <pre className="hs-preview">{preview.content}</pre>
-                  <button
-                    type="button"
-                    className="hs-action"
-                    onClick={() => downloadArtifact(preview)}
-                  >
-                    <ArrowDownToLine size={16} /> Download file
-                  </button>
+                  <div className="hs-pane-actions">
+                    <button
+                      type="button"
+                      className="hs-action hs-action-secondary"
+                      onClick={() => copy(preview.content)}
+                    >
+                      <Copy size={15} /> Copy contents
+                    </button>
+                    <button
+                      type="button"
+                      className="hs-action hs-action-secondary"
+                      onClick={() => downloadArtifact(preview)}
+                    >
+                      <ArrowDownToLine size={16} /> Download file
+                    </button>
+                    {preview.id === "spec" && (
+                      <button
+                        type="button"
+                        className="hs-action"
+                        disabled={contractApproved}
+                        onClick={approveContract}
+                      >
+                        <Check size={16} /> {contractApproved ? "Approved" : "Approve contract"}
+                      </button>
+                    )}
+                  </div>
                 </>
               ) : (
                 availableArtifacts.map((artifact) => (

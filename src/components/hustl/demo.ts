@@ -1,30 +1,40 @@
 export const agents = {
-  pilot: { name: "Hustl Pilot", role: "Pilot", model: "runtime", color: "lime", provider: null },
+  pilot: { name: "Hustl Pilot", role: "Pilot", model: "runtime", color: "blue", provider: null },
   planner: { name: "LeBron", role: "Planner", model: "gpt-5", color: "mint", provider: "openai" },
   coder: {
     name: "Mr. Robot",
     role: "Coder",
     model: "opus5.5",
-    color: "orange",
+    color: "purple",
     provider: "anthropic",
   },
-  tester: { name: "Senku", role: "Tester", model: "gemini-2.5", color: "blue", provider: "gemini" },
+  tester: {
+    name: "Senku",
+    role: "Tester",
+    model: "gemini-2.5",
+    color: "orange",
+    provider: "gemini",
+  },
   reviewer: {
     name: "Anton Ego",
     role: "Reviewer",
     model: "gpt-5",
-    color: "purple",
+    color: "rose",
     provider: "openai",
   },
   user: { name: "Rahi", role: "Lead", model: "you", color: "lime", provider: null },
 } as const;
 
 export type AgentId = keyof typeof agents;
+export const team = ["planner", "coder", "tester", "reviewer"] as const;
 export type Message = {
   id: string;
   agent: AgentId;
   time: string;
   text: string;
+  attachment?: Attachment;
+  channel?: "handoffs";
+  reply?: { id: string; agent: AgentId; text: string };
 };
 
 export const planItems = [
@@ -57,6 +67,8 @@ export const planItems = [
 ] as const;
 
 export type PlanId = (typeof planItems)[number]["id"];
+export type Attachment =
+  { kind: "plan"; id: PlanId } | { kind: "artifact"; id: (typeof artifacts)[number]["id"] };
 
 export const initialMessages: Message[] = [
   {
@@ -70,6 +82,7 @@ export const initialMessages: Message[] = [
     agent: "planner",
     time: "10:42",
     text: "Scope dan stack sudah dikunci. Kita mulai dari satu putaran handoff di repo lokal. Sebelum Coder jalan, gue perlu lo kunci Architecture.",
+    attachment: { kind: "plan", id: "architecture" },
   },
   {
     id: "lead-scope",
@@ -82,6 +95,7 @@ export const initialMessages: Message[] = [
     agent: "coder",
     time: "10:43",
     text: "Gue sudah siapkan draf kontrak handoff. Tester dan Reviewer akan pakai SHA kandidat dan versi spec yang sama setelah kandidat disetor.",
+    attachment: { kind: "artifact", id: "spec" },
   },
 ];
 
@@ -94,12 +108,13 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
       agent: "coder",
       text: "Gue mulai unit U06 di worktree demo. Runner bisa meneruskan kandidat ke Tester dan Reviewer setelah setoran tercatat.",
     },
+    { agent: "coder", text: "Kandidat demo a13f09c sudah disetor dengan spec v0.1." },
   ],
   [
-    { agent: "coder", text: "Kandidat demo a13f09c sudah disetor dengan spec v0.1." },
     {
       agent: "tester",
       text: "1 tes wajib gagal di a13f09c. Bukti tes sudah gue catat di Work Log.",
+      attachment: { kind: "artifact", id: "tests" },
     },
     {
       agent: "reviewer",
@@ -113,6 +128,7 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
     {
       agent: "reviewer",
       text: "Review final disetujui. SHA dan versi spec cocok dengan bukti tes.",
+      attachment: { kind: "artifact", id: "review" },
     },
     {
       agent: "pilot",
