@@ -25,7 +25,6 @@ export type Message = {
   agent: AgentId;
   time: string;
   text: string;
-  evidence?: { label: string; details: string; kind: "artifact" | "plan" | "log"; target: string };
 };
 
 export const planItems = [
@@ -71,40 +70,22 @@ export const initialMessages: Message[] = [
     agent: "planner",
     time: "10:42",
     text: "Scope dan stack sudah dikunci. Kita mulai dari satu putaran handoff di repo lokal. Sebelum Coder jalan, gue perlu lo kunci Architecture.",
-    evidence: {
-      label: "Initial Plan",
-      details: "2 dari 3 keputusan wajib siap",
-      kind: "plan",
-      target: "architecture",
-    },
   },
   {
     id: "lead-scope",
     agent: "user",
     time: "10:42",
-    text: "Sip, fokus ke satu unit dulu. Gue mau hasil tes dan keputusan review bisa dibuka dari chat.",
+    text: "Sip, fokus ke satu unit dulu. Gue mau hasil tes dan keputusan review bisa gue cek dari menu.",
   },
   {
     id: "candidate",
     agent: "coder",
     time: "10:43",
     text: "Gue sudah siapkan draf kontrak handoff. Tester dan Reviewer akan pakai SHA kandidat dan versi spec yang sama setelah kandidat disetor.",
-    evidence: {
-      label: "handoff-spec.md",
-      details: "Markdown · v0.1",
-      kind: "artifact",
-      target: "spec",
-    },
   },
 ];
 
-export const pipelineSteps = [
-  { label: "Plan", detail: "Initial Plan · 3 keputusan wajib", agent: "planner", icon: "plan" },
-  { label: "Implement", detail: "Setor kandidat", agent: "coder", icon: "code" },
-  { label: "Test & Review", detail: "2 agen jalan paralel", agent: "tester", icon: "test" },
-  { label: "Revision", detail: "Satu revisi per kandidat", agent: "coder", icon: "revision" },
-  { label: "Done", detail: "Tes wajib dan review lulus", agent: "pilot", icon: "done" },
-] as const;
+export const pipelineSteps = ["Plan", "Implement", "Test & Review", "Revision", "Done"] as const;
 
 export const stageMessages: Omit<Message, "id" | "time">[][] = [
   [],
@@ -119,12 +100,6 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
     {
       agent: "tester",
       text: "1 tes wajib gagal di a13f09c. Bukti tes sudah gue catat di Work Log.",
-      evidence: {
-        label: "test-results.txt",
-        details: "Candidate a13f09c · mandatory test failed",
-        kind: "artifact",
-        target: "tests",
-      },
     },
     {
       agent: "reviewer",
@@ -138,12 +113,6 @@ export const stageMessages: Omit<Message, "id" | "time">[][] = [
     {
       agent: "reviewer",
       text: "Review final disetujui. SHA dan versi spec cocok dengan bukti tes.",
-      evidence: {
-        label: "review-summary.md",
-        details: "Candidate b52d60a · approved",
-        kind: "artifact",
-        target: "review",
-      },
     },
     {
       agent: "pilot",
