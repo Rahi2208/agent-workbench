@@ -10,33 +10,103 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConnectRouteImport } from './routes/connect'
+import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SetupProjectIdRouteImport } from './routes/setup.$projectId'
+import { Route as WorkspaceProjectIdThreadIdRouteImport } from './routes/workspace.$projectId.$threadId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConnectRoute = ConnectRouteImport.update({
+  id: '/connect',
+  path: '/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsRoute = ProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupProjectIdRoute = SetupProjectIdRouteImport.update({
+  id: '/setup/$projectId',
+  path: '/setup/$projectId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceProjectIdThreadIdRoute =
+  WorkspaceProjectIdThreadIdRouteImport.update({
+    id: '/workspace/$projectId/$threadId',
+    path: '/workspace/$projectId/$threadId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
+  '/projects': typeof ProjectsRoute
+  '/settings': typeof SettingsRoute
+  '/setup/$projectId': typeof SetupProjectIdRoute
+  '/workspace/$projectId/$threadId': typeof WorkspaceProjectIdThreadIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
+  '/projects': typeof ProjectsRoute
+  '/settings': typeof SettingsRoute
+  '/setup/$projectId': typeof SetupProjectIdRoute
+  '/workspace/$projectId/$threadId': typeof WorkspaceProjectIdThreadIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/connect': typeof ConnectRoute
+  '/projects': typeof ProjectsRoute
+  '/settings': typeof SettingsRoute
+  '/setup/$projectId': typeof SetupProjectIdRoute
+  '/workspace/$projectId/$threadId': typeof WorkspaceProjectIdThreadIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/connect'
+    | '/projects'
+    | '/settings'
+    | '/setup/$projectId'
+    | '/workspace/$projectId/$threadId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/connect'
+    | '/projects'
+    | '/settings'
+    | '/setup/$projectId'
+    | '/workspace/$projectId/$threadId'
+  id:
+    | '__root__'
+    | '/'
+    | '/connect'
+    | '/projects'
+    | '/settings'
+    | '/setup/$projectId'
+    | '/workspace/$projectId/$threadId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ConnectRoute: typeof ConnectRoute
+  ProjectsRoute: typeof ProjectsRoute
+  SettingsRoute: typeof SettingsRoute
+  SetupProjectIdRoute: typeof SetupProjectIdRoute
+  WorkspaceProjectIdThreadIdRoute: typeof WorkspaceProjectIdThreadIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +118,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/connect': {
+      id: '/connect'
+      path: '/connect'
+      fullPath: '/connect'
+      preLoaderRoute: typeof ConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects': {
+      id: '/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup/$projectId': {
+      id: '/setup/$projectId'
+      path: '/setup/$projectId'
+      fullPath: '/setup/$projectId'
+      preLoaderRoute: typeof SetupProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace/$projectId/$threadId': {
+      id: '/workspace/$projectId/$threadId'
+      path: '/workspace/$projectId/$threadId'
+      fullPath: '/workspace/$projectId/$threadId'
+      preLoaderRoute: typeof WorkspaceProjectIdThreadIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ConnectRoute: ConnectRoute,
+  ProjectsRoute: ProjectsRoute,
+  SettingsRoute: SettingsRoute,
+  SetupProjectIdRoute: SetupProjectIdRoute,
+  WorkspaceProjectIdThreadIdRoute: WorkspaceProjectIdThreadIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

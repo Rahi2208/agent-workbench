@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Hustl demo architecture
+- Keep prototype state in a versioned browser-only React provider and pure workflow helpers; SSR must never read localStorage.
+- Treat all identity, GitHub, MCP, runner and agent actions as local simulations; never request credentials or perform external writes.
+- Use real TanStack routes for onboarding and project/work-unit navigation; keep helper modules and tests outside src/routes.
+- The future backend boundary is React dashboard → Go runner REST/SSE with SQLite/filesystem → VPS Go Agent API; do not represent frontend simulation as implemented Go services.
