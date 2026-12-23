@@ -19,6 +19,7 @@ import {
   Play,
   RotateCcw,
   Send,
+  Settings,
 } from "lucide-react";
 import {
   useEffect,
@@ -59,6 +60,8 @@ import {
   type PlanId,
 } from "./demo";
 import { Avatar, ChatMessage, TechnicalText } from "./chat-message";
+import { LocalProgress } from "./local-progress";
+import { SetupDemo } from "./setup-demo";
 import {
   ContextDrawer,
   WorkspaceSidebar,
@@ -70,10 +73,14 @@ const views = [
   { id: "plan", label: "Initial Plan", icon: BookOpen },
   { id: "log", label: "Work Log", icon: Activity },
   { id: "artifacts", label: "Artifacts", icon: Box },
+  { id: "setup", label: "Setup demo", icon: Settings },
+  { id: "progress", label: "Local progress", icon: Activity },
 ] as const;
 
 type View = (typeof views)[number]["id"];
 type Artifact = (typeof artifacts)[number];
+const localProgressEnabled =
+  import.meta.env.DEV && import.meta.env["VITE_HUSTL_LOCAL_PROGRESS"] === "1";
 
 const desktopQuery = "(min-width: 1180px)";
 function watchDesktop(callback: () => void) {
@@ -671,20 +678,23 @@ export function HustlDashboard() {
         <DialogHeader className="hs-dialog-header">
           <DialogTitle>Workspace</DialogTitle>
           <DialogDescription className="sr-only">
-            Initial plan, work log, and artifacts for Dev Team.
+            Initial plan, work log, artifacts, and project setup demo for Dev Team.
+            {localProgressEnabled && " View local runner progress from the same menu."}
           </DialogDescription>
         </DialogHeader>
         <nav className="hs-dialog-nav" aria-label="Workspace views">
-          {views.map(({ id, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              aria-current={view === id ? "page" : undefined}
-              onClick={() => showView(id)}
-            >
-              <Icon size={15} /> {label}
-            </button>
-          ))}
+          {views
+            .filter(({ id }) => id !== "progress" || localProgressEnabled)
+            .map(({ id, label, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                aria-current={view === id ? "page" : undefined}
+                onClick={() => showView(id)}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
         </nav>
         <div className="hs-dialog-body">
           <div
@@ -693,6 +703,8 @@ export function HustlDashboard() {
           >
             {menuOpen ? notice : ""}
           </div>
+          {menuOpen && localProgressEnabled && view === "progress" && <LocalProgress />}
+          {view === "setup" && <SetupDemo />}
           {view === "plan" && (
             <section className="hs-pane" aria-label="Initial Plan">
               <div className="hs-pane-heading">

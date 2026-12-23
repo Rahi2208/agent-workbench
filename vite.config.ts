@@ -8,8 +8,35 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import type { ViteDevServer } from "vite";
 
 export default defineConfig({
+  ...(process.env["VITE_HUSTL_LOCAL_PROGRESS"] === "1" && {
+    vite: {
+      plugins: [
+        {
+          name: "hustl-local-progress",
+          configureServer(server: ViteDevServer) {
+            if (server.config.server.host !== "127.0.0.1") {
+              throw new Error("Hustl local progress requires --host 127.0.0.1");
+            }
+          },
+        },
+      ],
+      server: {
+        host: "127.0.0.1",
+        cors: false,
+        proxy: {
+          "^/api/(?:account|projects(?:/[^/?]+(?:/(?:events|workspace|start|plan/(?:fix|units|kickoff)|decisions/[^/?]+|jobs/[^/?]+/recover|units/[^/?]+/(?:pause|resume|coder/proposal|candidate|candidates/[^/?]+/checks|history(?:/[^/?]+/files/[^/?]+)?|git(?:/preview|/[^/?]+/(?:push|merge))?)|spec-changes(?:/[^/?]+/apply)?))?)?)(?:\\?.*)?$":
+            {
+              target: "http://127.0.0.1:7331",
+              changeOrigin: true,
+            },
+        },
+      },
+      preview: { proxy: {} },
+    },
+  }),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
